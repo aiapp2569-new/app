@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>My App Portal</title>
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#74C6D2">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="App Portal">
+
+    <!-- Fonts: Sarabun -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Icons: Material Symbols Rounded -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,1,0" />
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Sarabun', 'sans-serif'],
+                    },
+                    colors: {
+                        aqua: {
+                            50: '#F0FAFB',
+                            100: '#D8F2F5',
+                            200: '#B2E5EC',
+                            300: '#8AD6E0',
+                            400: '#74C6D2', // Main Aqua Splash
+                            500: '#4EB0BF',
+                            600: '#3B8F9D',
+                            700: '#2E707B',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #F4F9FA;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Hide scrollbar for category pills */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .material-symbols-rounded {
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        /* Modal animation */
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: translateY(12px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .modal-animate {
+            animation: modalFadeIn 0.2s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-aqua-100 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-aqua-400 to-aqua-600 flex items-center justify-center text-white shadow-md shadow-aqua-200">
+                    <span class="material-symbols-rounded text-2xl">grid_view</span>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-slate-800 leading-tight flex items-center gap-2">
+                        App Portal
+                        <span id="adminBadge" class="hidden text-[11px] font-semibold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">Admin</span>
+                    </h1>
+                    <p id="modeSubtitle" class="text-xs text-slate-500">รวมเว็บแอปและเครื่องมือที่พร้อมใช้งาน</p>
+                </div>
+            </div>
+
+            <!-- Right Controls -->
+            <div class="flex items-center gap-2">
+                <button id="refreshBtn" onclick="fetchApps(true)" title="รีเฟรชข้อมูล" class="p-2 rounded-xl text-slate-500 hover:bg-aqua-50 hover:text-aqua-600 transition-colors">
+                    <span class="material-symbols-rounded text-xl block" id="refreshIcon">refresh</span>
+                </button>
+                <button id="authBtn" onclick="handleAuthClick()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium bg-slate-100 text-slate-600 hover:bg-aqua-50 hover:text-aqua-600 transition-colors">
+                    <span class="material-symbols-rounded text-lg" id="authIcon">lock</span>
+                    <span class="hidden sm:inline" id="authText">Admin</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5">
+
+        <!-- Demo Mode Notice (shown if GAS URL is not configured) -->
+        <div id="demoNotice" class="hidden mb-4 bg-aqua-50 border border-aqua-200 rounded-2xl p-3.5 flex items-start gap-3 text-sm text-aqua-700">
+            <span class="material-symbols-rounded text-aqua-500 mt-0.5">info</span>
+            <div class="flex-1">
+                <p class="font-semibold">กำลังทำงานในโหมดตัวอย่าง (Demo Mode)</p>
+                <p class="text-xs opacity-90 mt-0.5">สามารถทดลองปลดล็อก Admin ด้วย PIN <code class="bg-white px-1.5 py-0.5 rounded font-bold">123456</code> หรือนำลิงก์ Google Apps Script Web App มาใส่ที่ตัวแปร <code class="bg-white px-1 rounded">API_URL</code> ในโค้ดเพื่อเชื่อมต่อ Google Sheets จริง</p>
+            </div>
+        </div>
+
+        <!-- Search & Admin Add Bar -->
+        <div class="flex flex-col sm:flex-row gap-3 mb-4">
+            <div class="relative flex-1">
+                <span class="material-symbols-rounded absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">search</span>
+                <input type="text" id="searchInput" oninput="renderApps()" placeholder="ค้นหาชื่อแอป หรือคำอธิบาย..." 
+                    class="w-full pl-11 pr-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-sm focus:outline-none focus:border-aqua-400 focus:ring-2 focus:ring-aqua-100 transition-all shadow-sm">
+            </div>
+            <button id="addAppBtn" onclick="openAppModal()" class="hidden items-center justify-center gap-1.5 px-5 py-2.5 bg-aqua-500 hover:bg-aqua-600 text-white rounded-2xl text-sm font-semibold shadow-md shadow-aqua-200 transition-all active:scale-95">
+                <span class="material-symbols-rounded text-xl">add</span>
+                <span>เพิ่มแอปใหม่</span>
+            </button>
+        </div>
+
+        <!-- Category Filter Pills -->
+        <div id="categoryBar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 mb-4">
+            <!-- Generated dynamically -->
+        </div>
+
+        <!-- Loading Skeleton -->
+        <div id="loadingState" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-100 animate-pulse h-36"></div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-100 animate-pulse h-36"></div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-100 animate-pulse h-36"></div>
+        </div>
+
+        <!-- App Cards Grid -->
+        <div id="appsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- Generated dynamically -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden text-center py-16 px-4">
+            <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
+                <span class="material-symbols-rounded text-3xl">search_off</span>
+            </div>
+            <h3 class="text-base font-semibold text-slate-700">ไม่พบแอปที่ตรงกับเงื่อนไข</h3>
+            <p class="text-sm text-slate-400 mt-1">ลองเปลี่ยนคำค้นหา หรือเลือกหมวดหมู่อื่น</p>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="py-6 text-center text-xs text-slate-400">
+        <p>App Portal &bull; Single-File PWA Ready</p>
+    </footer>
+
+    <!-- ================= MODALS ================= -->
+
+    <!-- 1. Admin PIN Modal -->
+    <div id="pinModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="modal-animate bg-white rounded-3xl w-full max-w-xs p-6 shadow-2xl">
+            <div class="text-center mb-5">
+                <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-aqua-50 text-aqua-500 flex items-center justify-center">
+                    <span class="material-symbols-rounded text-2xl">lock_open</span>
+                </div>
+                <h2 class="text-lg font-bold text-slate-800">ปลดล็อกโหมด Admin</h2>
+                <p class="text-xs text-slate-500 mt-1">กรอกรหัส PIN เพื่อจัดการแอปและดูแอปส่วนตัว</p>
+            </div>
+            <form onsubmit="submitPin(event)">
+                <input type="password" id="pinInput" inputmode="numeric" placeholder="กรอกรหัส PIN" required
+                    class="w-full text-center tracking-widest text-lg font-bold py-3 px-4 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:border-aqua-400 focus:ring-2 focus:ring-aqua-100 mb-4">
+                <p id="pinError" class="hidden text-xs text-red-500 text-center mb-3"></p>
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeModal('pinModal')" class="flex-1 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors">ยกเลิก</button>
+                    <button type="submit" id="pinSubmitBtn" class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-aqua-500 hover:bg-aqua-600 transition-colors">ยืนยัน</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. Add / Edit App Modal -->
+    <div id="appModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="modal-animate bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h2 id="appModalTitle" class="text-lg font-bold text-slate-800">เพิ่มแอปใหม่</h2>
+                <button onclick="closeModal('appModal')" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+                    <span class="material-symbols-rounded">close</span>
+                </button>
+            </div>
+
+            <form id="appForm" onsubmit="saveApp(event)" class="space-y-3.5">
+                <input type="hidden" id="appId">
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อแอป <span class="text-red-500">*</span></label>
+                    <input type="text" id="appName" required placeholder="เช่น คิวอาร์ครบ (QRKrob)"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-aqua-400">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">หมวดหมู่ <span class="text-red-500">*</span></label>
+                        <input type="text" id="appCategory" list="categorySuggestions" required placeholder="เช่น ธุรกิจ"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-aqua-400">
+                        <datalist id="categorySuggestions">
+                            <option value="ธุรกิจ">
+                            <option value="อีเวนต์">
+                            <option value="ส่วนตัว">
+                            <option value="เครื่องมือ">
+                        </datalist>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">สถานะ</label>
+                        <select id="appStatus" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-aqua-400">
+                            <option value="active">พร้อมใช้งาน (Active)</option>
+                            <option value="beta">ทดลองใช้ (Beta)</option>
+                            <option value="wip">กำลังพัฒนา (WIP)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">ลิงก์ (URL) <span class="text-red-500">*</span></label>
+                    <input type="url" id="appUrl" required placeholder="https://..."
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-aqua-400">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">คำอธิบายสั้นๆ</label>
+                    <input type="text" id="appDesc" placeholder="สรุปความสามารถของแอป"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-aqua-400">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">ไอคอน (Material Icon)</label>
+                        <div class="flex items-center gap-2">
+                            <div id="iconPreviewBox" class="w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center text-white shadow-sm transition-colors" style="background-color: #74C6D2">
+                                <span id="iconPreview" class="material-symbols-rounded text-xl">apps</span>
+                            </div>
+                            <input type="text" id="appIcon" value="apps" oninput="updateIconPreview()" placeholder="เช่น qr_code"
+                                class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-aqua-400">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">สีไอคอน</label>
+                        <div class="flex items-center gap-2">
+                            <input type="color" id="appColor" value="#74C6D2" oninput="updateIconPreview()" class="w-10 h-10 rounded-xl border border-slate-200 cursor-pointer p-0.5 bg-white">
+                            <select id="appColorPreset" onchange="document.getElementById('appColor').value = this.value; updateIconPreview();" class="flex-1 px-2 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+                                <option value="#74C6D2">Aqua</option>
+                                <option value="#10B981">Emerald</option>
+                                <option value="#F59E0B">Amber</option>
+                                <option value="#6366F1">Indigo</option>
+                                <option value="#EC4899">Pink</option>
+                                <option value="#475569">Slate</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Popular Icon Picker -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[11px] font-semibold text-slate-500">เลือกไอคอนยอดฮิต</span>
+                        <a href="https://fonts.google.com/icons" target="_blank" rel="noopener noreferrer" class="text-[11px] text-aqua-600 hover:underline flex items-center gap-0.5">
+                            ดูทั้งหมด
+                            <span class="material-symbols-rounded text-[13px]">open_in_new</span>
+                        </a>
+                    </div>
+                    <div id="popularIconsGrid" class="grid grid-cols-7 sm:grid-cols-8 gap-1.5 p-2 bg-slate-50 border border-slate-200 rounded-xl max-h-28 overflow-y-auto">
+                        <!-- Generated dynamically -->
+                    </div>
+                </div>
+
+                <div class="pt-1">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">การมองเห็น (Visibility)</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="flex items-center gap-2 p-2.5 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 has-[:checked]:border-aqua-400 has-[:checked]:bg-aqua-50">
+                            <input type="radio" name="appVisibility" value="public" checked class="accent-aqua-500">
+                            <div class="text-xs">
+                                <p class="font-semibold text-slate-700">Public</p>
+                                <p class="text-[10px] text-slate-500">คนอื่นเห็นได้เมื่อแชร์</p>
+                            </div>
+                        </label>
+                        <label class="flex items-center gap-2 p-2.5 border border-slate-200 rounded-xl cursor-pointer hover:bg-slate-50 has-[:checked]:border-amber-400 has-[:checked]:bg-amber-50">
+                            <input type="radio" name="appVisibility" value="private" class="accent-amber-500">
+                            <div class="text-xs">
+                                <p class="font-semibold text-slate-700">Private</p>
+                                <p class="text-[10px] text-slate-500">เฉพาะ Admin เท่านั้น</p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 pt-3">
+                    <button type="button" id="deleteAppBtn" onclick="confirmDeleteApp()" class="hidden px-3.5 py-2.5 rounded-xl text-sm font-semibold text-red-600 bg-red-50 hover:bg-red-100 transition-colors">
+                        <span class="material-symbols-rounded text-lg block">delete</span>
+                    </button>
+                    <button type="button" onclick="closeModal('appModal')" class="flex-1 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors">ยกเลิก</button>
+                    <button type="submit" id="saveAppBtn" class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-aqua-500 hover:bg-aqua-600 transition-colors shadow-sm">บันทึกข้อมูล</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. Delete Confirmation Modal (No native confirm()) -->
+    <div id="deleteConfirmModal" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="modal-animate bg-white rounded-3xl w-full max-w-xs p-6 shadow-2xl text-center">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-red-50 text-red-500 flex items-center justify-center">
+                <span class="material-symbols-rounded text-2xl">warning</span>
+            </div>
+            <h3 class="text-base font-bold text-slate-800">ยืนยันการลบแอป?</h3>
+            <p id="deleteAppNameText" class="text-xs text-slate-500 mt-1 mb-5"></p>
+            <div class="flex gap-2">
+                <button onclick="closeModal('deleteConfirmModal')" class="flex-1 py-2.5 rounded-xl text-sm font-medium text-slate-600 bg-slate-100">ยกเลิก</button>
+                <button onclick="executeDeleteApp()" id="confirmDeleteBtn" class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-red-500 hover:bg-red-600">ลบแอป</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] hidden bg-slate-800 text-white text-sm px-4 py-2.5 rounded-2xl shadow-lg flex items-center gap-2 transition-opacity">
+        <span class="material-symbols-rounded text-aqua-300 text-lg" id="toastIcon">check_circle</span>
+        <span id="toastMsg">ดำเนินการสำเร็จ</span>
+    </div>
+
+    <script>
+        // ============================================================
+        // CONFIGURATION: นำ URL ของ Google Apps Script Web App มาวางที่นี่
+        // หากปล่อยว่างไว้ ระบบจะทำงานในโหมด Demo อัตโนมัติ (PIN: 123456)
+        // ============================================================
+        const API_URL = ''; 
+
+        const STORAGE_KEY_CACHE = 'app_portal_cache_v1';
+        const STORAGE_KEY_PIN = 'app_portal_admin_pin';
+        const DEMO_PIN = '123456';
+
+        // Demo Data (ใช้เมื่อยังไม่ได้ใส่ API_URL)
+        const DEFAULT_DEMO_APPS = [
+            { id: 'app-1', name: 'คิวอาร์ครบ (QRKrob)', category: 'ธุรกิจ', url: 'https://example.com/qrkrob', icon: 'qr_code_2', color: '#74C6D2', desc: 'สร้าง QR Code และนามบัตรดิจิทัล', visibility: 'public', status: 'active' },
+            { id: 'app-2', name: 'Event Camera', category: 'อีเวนต์', url: 'https://example.com/event-cam', icon: 'photo_camera', color: '#6366F1', desc: 'กล้องงานอีเวนต์พร้อมกรอบรูปและป้าย QR', visibility: 'public', status: 'active' },
+            { id: 'app-3', name: 'จัดไป (JudPai)', category: 'อีเวนต์', url: 'https://example.com/judpai', icon: 'explore', color: '#10B981', desc: 'วางแผนทริป หารค่าใช้จ่าย และสุ่มร้านอาหาร', visibility: 'public', status: 'active' },
+            { id: 'app-4', name: 'สแกนนามบัตร (OCR)', category: 'ธุรกิจ', url: 'https://example.com/ocr', icon: 'document_scanner', color: '#F59E0B', desc: 'สแกนนามบัตรแปลงเป็นข้อมูลผู้ติดต่ออัตโนมัติ', visibility: 'public', status: 'beta' },
+            { id: 'app-5', name: 'Coconut Farm Manager', category: 'ธุรกิจ', url: 'https://example.com/coconut', icon: 'eco', color: '#059669', desc: 'ระบบจัดการสวนมะพร้าว POS และสต็อกสินค้า', visibility: 'private', status: 'active' },
+            { id: 'app-6', name: 'Car Log', category: 'ส่วนตัว', url: 'https://example.com/carlog', icon: 'directions_car', color: '#475569', desc: 'บันทึกเติมน้ำมันและประวัติการเช็กระยะ', visibility: 'private', status: 'active' }
+        ];
+
+        // State
+        let allApps = [];
+        let selectedCategory = 'ทั้งหมด';
+        let adminPin = localStorage.getItem(STORAGE_KEY_PIN) || '';
+        let isAdmin = false;
+
+        // รายการไอคอนยอดฮิต
+        const POPULAR_ICONS = [
+            'apps', 'qr_code_2', 'photo_camera', 'directions_car', 'eco',
+            'storefront', 'shopping_cart', 'payments', 'account_balance_wallet', 'receipt_long',
+            'document_scanner', 'explore', 'map', 'event', 'calendar_month',
+            'restaurant', 'local_cafe', 'build', 'settings', 'analytics',
+            'inventory_2', 'group', 'person', 'chat', 'link',
+            'description', 'check_circle', 'star', 'favorite', 'bolt', 'cloud', 'smart_toy'
+        ];
+
+        // Initialization
+        window.addEventListener('DOMContentLoaded', () => {
+            // Check URL param ?cat=...
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('cat')) {
+                selectedCategory = params.get('cat');
+            }
+
+            if (!API_URL) {
+                document.getElementById('demoNotice').classList.remove('hidden');
+            }
+
+            renderPopularIcons();
+
+            // Load from cache immediately for instant UI
+            const cached = localStorage.getItem(STORAGE_KEY_CACHE);
+            if (cached) {
+                try {
+                    allApps = JSON.parse(cached);
+                    renderCategories();
+                    renderApps();
+                } catch (e) {}
+            }
+
+            // Fetch latest data
+            fetchApps(false);
+        });
+
+        // Fetch Apps from API or Demo
+        async function fetchApps(showToastMsg = false) {
+            const refreshIcon = document.getElementById('refreshIcon');
+            refreshIcon.classList.add('animate-spin');
+
+            if (allApps.length === 0) {
+                document.getElementById('loadingState').classList.remove('hidden');
+            }
+
+            try {
+                if (!API_URL) {
+                    // Demo mode simulation
+                    await new Promise(r => setTimeout(r, 300));
+                    let demoData = JSON.parse(localStorage.getItem('demo_apps_db') || 'null');
+                    if (!demoData) {
+                        demoData = DEFAULT_DEMO_APPS;
+                        localStorage.setItem('demo_apps_db', JSON.stringify(demoData));
+                    }
+                    isAdmin = (adminPin === DEMO_PIN);
+                    allApps = isAdmin ? demoData : demoData.filter(a => a.visibility === 'public');
+                } else {
+                    const url = `${API_URL}?pin=${encodeURIComponent(adminPin)}`;
+                    const res = await fetch(url);
+                    const json = await res.json();
+                    if (json.status === 'success') {
+                        isAdmin = Boolean(json.isAdmin);
+                        allApps = json.data || [];
+                        localStorage.setItem(STORAGE_KEY_CACHE, JSON.stringify(allApps));
+                    }
+                }
+
+                // Clear invalid saved PIN
+                if (adminPin && !isAdmin) {
+                    adminPin = '';
+                    localStorage.removeItem(STORAGE_KEY_PIN);
+                }
+
+                updateAdminUI();
+                renderCategories();
+                renderApps();
+                if (showToastMsg) showToast('อัปเดตข้อมูลล่าสุดแล้ว');
+            } catch (err) {
+                showToast('โหลดข้อมูลไม่สำเร็จ', 'error');
+            } finally {
+                refreshIcon.classList.remove('animate-spin');
+                document.getElementById('loadingState').classList.add('hidden');
+            }
+        }
+
+        // Update UI based on Admin state
+        function updateAdminUI() {
+            const adminBadge = document.getElementById('adminBadge');
+            const addAppBtn = document.getElementById('addAppBtn');
+            const authIcon = document.getElementById('authIcon');
+            const authText = document.getElementById('authText');
+            const authBtn = document.getElementById('authBtn');
+            const modeSubtitle = document.getElementById('modeSubtitle');
+
+            if (isAdmin) {
+                adminBadge.classList.remove('hidden');
+                addAppBtn.classList.remove('hidden');
+                addAppBtn.classList.add('flex');
+                authIcon.textContent = 'logout';
+                authText.textContent = 'ออก';
+                authBtn.classList.replace('bg-slate-100', 'bg-amber-50');
+                authBtn.classList.replace('text-slate-600', 'text-amber-700');
+                modeSubtitle.textContent = 'แสดงแอปทั้งหมด (Public & Private)';
+            } else {
+                adminBadge.classList.add('hidden');
+                addAppBtn.classList.add('hidden');
+                addAppBtn.classList.remove('flex');
+                authIcon.textContent = 'lock';
+                authText.textContent = 'Admin';
+                authBtn.classList.replace('bg-amber-50', 'bg-slate-100');
+                authBtn.classList.replace('text-amber-700', 'text-slate-600');
+                modeSubtitle.textContent = 'รวมเว็บแอปและเครื่องมือที่พร้อมใช้งาน';
+            }
+        }
+
+        // Render Category Filter Pills
+        function renderCategories() {
+            const cats = ['ทั้งหมด', ...new Set(allApps.map(a => a.category).filter(Boolean))];
+            if (!cats.includes(selectedCategory)) selectedCategory = 'ทั้งหมด';
+
+            const container = document.getElementById('categoryBar');
+            container.innerHTML = cats.map(cat => {
+                const active = cat === selectedCategory;
+                const cls = active
+                    ? 'bg-aqua-500 text-white shadow-sm shadow-aqua-200'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-aqua-50';
+                return `<button onclick="selectCategory('${escapeHtml(cat)}')" class="whitespace-nowrap px-4 py-1.5 rounded-full text-sm font-medium transition-all ${cls}">${escapeHtml(cat)}</button>`;
+            }).join('');
+        }
+
+        function selectCategory(cat) {
+            selectedCategory = cat;
+            renderCategories();
+            renderApps();
+        }
+
+        // Render App Cards
+        function renderApps() {
+            const query = document.getElementById('searchInput').value.trim().toLowerCase();
+            const grid = document.getElementById('appsGrid');
+            const emptyState = document.getElementById('emptyState');
+
+            const filtered = allApps.filter(app => {
+                const matchCat = selectedCategory === 'ทั้งหมด' || app.category === selectedCategory;
+                const matchSearch = !query ||
+                    (app.name || '').toLowerCase().includes(query) ||
+                    (app.desc || '').toLowerCase().includes(query) ||
+                    (app.category || '').toLowerCase().includes(query);
+                return matchCat && matchSearch;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.innerHTML = filtered.map(app => {
+                const statusBadge = app.status === 'beta'
+                    ? `<span class="text-[10px] font-semibold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">Beta</span>`
+                    : app.status === 'wip'
+                    ? `<span class="text-[10px] font-semibold bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full">WIP</span>`
+                    : '';
+
+                const privateBadge = (isAdmin && app.visibility === 'private')
+                    ? `<span class="text-[10px] font-semibold bg-rose-50 text-rose-600 px-2 py-0.5 rounded-full flex items-center gap-0.5"><span class="material-symbols-rounded text-[12px]">lock</span>Private</span>`
+                    : '';
+
+                const adminEditBtn = isAdmin
+                    ? `<button onclick="event.preventDefault(); openAppModal('${app.id}')" title="แก้ไขแอป" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-aqua-600 transition-colors">
+                        <span class="material-symbols-rounded text-lg block">edit</span>
+                       </button>`
+                    : '';
+
+                return `
+                <div class="group bg-white rounded-2xl p-4 border border-slate-100 hover:border-aqua-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-start justify-between gap-3 mb-3">
+                            <a href="${escapeHtml(app.url)}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-3 flex-1 min-w-0">
+                                <div class="w-12 h-12 rounded-2xl flex-shrink-0 flex items-center justify-center text-white shadow-sm" style="background-color: ${escapeHtml(app.color || '#74C6D2')}">
+                                    <span class="material-symbols-rounded text-2xl">${escapeHtml(app.icon || 'apps')}</span>
+                                </div>
+                                <div class="min-w-0">
+                                    <h3 class="text-base font-bold text-slate-800 group-hover:text-aqua-600 transition-colors truncate">${escapeHtml(app.name)}</h3>
+                                    <div class="flex items-center flex-wrap gap-1.5 mt-0.5">
+                                        <span class="text-[11px] font-medium text-slate-500">${escapeHtml(app.category)}</span>
+                                        ${statusBadge}
+                                        ${privateBadge}
+                                    </div>
+                                </div>
+                            </a>
+                            <div class="flex items-center gap-0.5">
+                                ${adminEditBtn}
+                                <button onclick="copyLink('${escapeHtml(app.url)}')" title="คัดลอกลิงก์" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-aqua-600 transition-colors">
+                                    <span class="material-symbols-rounded text-lg block">content_copy</span>
+                                </button>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-500 line-clamp-2 mb-3">${escapeHtml(app.desc || 'ไม่มีคำอธิบาย')}</p>
+                    </div>
+                    <a href="${escapeHtml(app.url)}" target="_blank" rel="noopener noreferrer" class="w-full py-2 rounded-xl bg-slate-50 hover:bg-aqua-50 text-slate-600 hover:text-aqua-600 text-xs font-semibold flex items-center justify-center gap-1 transition-colors">
+                        <span>เปิดใช้งาน</span>
+                        <span class="material-symbols-rounded text-sm">open_in_new</span>
+                    </a>
+                </div>`;
+            }).join('');
+        }
+
+        // Auth Modal & Actions
+        function handleAuthClick() {
+            if (isAdmin) {
+                adminPin = '';
+                isAdmin = false;
+                localStorage.removeItem(STORAGE_KEY_PIN);
+                fetchApps(false);
+                showToast('ออกจากโหมด Admin แล้ว');
+            } else {
+                document.getElementById('pinInput').value = '';
+                document.getElementById('pinError').classList.add('hidden');
+                openModal('pinModal');
+                setTimeout(() => document.getElementById('pinInput').focus(), 100);
+            }
+        }
+
+        async function submitPin(e) {
+            e.preventDefault();
+            const pin = document.getElementById('pinInput').value.trim();
+            const btn = document.getElementById('pinSubmitBtn');
+            const errText = document.getElementById('pinError');
+            btn.disabled = true;
+            btn.textContent = 'กำลังตรวจสอบ...';
+            errText.classList.add('hidden');
+
+            try {
+                let ok = false;
+                if (!API_URL) {
+                    ok = (pin === DEMO_PIN);
+                } else {
+                    const res = await fetch(`${API_URL}?pin=${encodeURIComponent(pin)}`);
+                    const json = await res.json();
+                    ok = Boolean(json.isAdmin);
+                    if (ok) {
+                        allApps = json.data || [];
+                        localStorage.setItem(STORAGE_KEY_CACHE, JSON.stringify(allApps));
+                    }
+                }
+
+                if (ok) {
+                    adminPin = pin;
+                    isAdmin = true;
+                    localStorage.setItem(STORAGE_KEY_PIN, pin);
+                    closeModal('pinModal');
+                    if (!API_URL) await fetchApps(false);
+                    else {
+                        updateAdminUI();
+                        renderCategories();
+                        renderApps();
+                    }
+                    showToast('ปลดล็อกโหมด Admin สำเร็จ');
+                } else {
+                    errText.textContent = 'รหัส PIN ไม่ถูกต้อง';
+                    errText.classList.remove('hidden');
+                }
+            } catch (err) {
+                errText.textContent = 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้';
+                errText.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'ยืนยัน';
+            }
+        }
+
+        // Add / Edit App Modal
+        function openAppModal(id = null) {
+            const form = document.getElementById('appForm');
+            form.reset();
+            document.getElementById('appId').value = '';
+            document.getElementById('appColor').value = '#74C6D2';
+
+            const title = document.getElementById('appModalTitle');
+            const delBtn = document.getElementById('deleteAppBtn');
+
+            if (id) {
+                const app = allApps.find(a => a.id === id);
+                if (!app) return;
+                title.textContent = 'แก้ไขข้อมูลแอป';
+                delBtn.classList.remove('hidden');
+                document.getElementById('appId').value = app.id;
+                document.getElementById('appName').value = app.name || '';
+                document.getElementById('appCategory').value = app.category || '';
+                document.getElementById('appStatus').value = app.status || 'active';
+                document.getElementById('appUrl').value = app.url || '';
+                document.getElementById('appDesc').value = app.desc || '';
+                document.getElementById('appIcon').value = app.icon || 'apps';
+                document.getElementById('appColor').value = app.color || '#74C6D2';
+                const visRadio = document.querySelector(`input[name="appVisibility"][value="${app.visibility || 'public'}"]`);
+                if (visRadio) visRadio.checked = true;
+            } else {
+                title.textContent = 'เพิ่มแอปใหม่';
+                delBtn.classList.add('hidden');
+            }
+
+            updateIconPreview();
+            openModal('appModal');
+        }
+
+        function renderPopularIcons() {
+            const grid = document.getElementById('popularIconsGrid');
+            if (!grid) return;
+            grid.innerHTML = POPULAR_ICONS.map(icon => `
+                <button type="button" onclick="selectPopularIcon('${icon}')" title="${icon}"
+                    class="w-9 h-9 rounded-lg bg-white border border-slate-200 hover:border-aqua-400 hover:bg-aqua-50 hover:text-aqua-600 flex items-center justify-center text-slate-600 transition-all active:scale-95">
+                    <span class="material-symbols-rounded text-lg">${icon}</span>
+                </button>
+            `).join('');
+        }
+
+        function selectPopularIcon(iconName) {
+            document.getElementById('appIcon').value = iconName;
+            updateIconPreview();
+        }
+
+        function updateIconPreview() {
+            const iconName = document.getElementById('appIcon').value.trim() || 'apps';
+            const color = document.getElementById('appColor').value || '#74C6D2';
+            const preview = document.getElementById('iconPreview');
+            const previewBox = document.getElementById('iconPreviewBox');
+            if (preview) preview.textContent = iconName;
+            if (previewBox) previewBox.style.backgroundColor = color;
+        }
+
+        async function saveApp(e) {
+            e.preventDefault();
+            const id = document.getElementById('appId').value;
+            const action = id ? 'update' : 'add';
+            const appData = {
+                id: id || ('app-' + Date.now()),
+                name: document.getElementById('appName').value.trim(),
+                category: document.getElementById('appCategory').value.trim(),
+                status: document.getElementById('appStatus').value,
+                url: document.getElementById('appUrl').value.trim(),
+                desc: document.getElementById('appDesc').value.trim(),
+                icon: document.getElementById('appIcon').value.trim() || 'apps',
+                color: document.getElementById('appColor').value,
+                visibility: document.querySelector('input[name="appVisibility"]:checked').value
+            };
+
+            const btn = document.getElementById('saveAppBtn');
+            btn.disabled = true;
+            btn.textContent = 'กำลังบันทึก...';
+
+            try {
+                if (!API_URL) {
+                    let db = JSON.parse(localStorage.getItem('demo_apps_db') || JSON.stringify(DEFAULT_DEMO_APPS));
+                    if (action === 'add') db.push(appData);
+                    else db = db.map(a => a.id === id ? appData : a);
+                    localStorage.setItem('demo_apps_db', JSON.stringify(db));
+                } else {
+                    const res = await fetch(API_URL, {
+                        method: 'POST',
+                        body: JSON.stringify({ pin: adminPin, action, app: appData })
+                    });
+                    const json = await res.json();
+                    if (json.status !== 'success') throw new Error(json.message);
+                }
+
+                closeModal('appModal');
+                await fetchApps(false);
+                showToast(action === 'add' ? 'เพิ่มแอปเรียบร้อยแล้ว' : 'บันทึกการแก้ไขแล้ว');
+            } catch (err) {
+                showToast('เกิดข้อผิดพลาดในการบันทึก', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'บันทึกข้อมูล';
+            }
+        }
+
+        // Delete Flow
+        function confirmDeleteApp() {
+            const name = document.getElementById('appName').value;
+            document.getElementById('deleteAppNameText').textContent = `ต้องการลบ "${name}" ออกจากรายการใช่หรือไม่?`;
+            openModal('deleteConfirmModal');
+        }
+
+        async function executeDeleteApp() {
+            const id = document.getElementById('appId').value;
+            const btn = document.getElementById('confirmDeleteBtn');
+            btn.disabled = true;
+            btn.textContent = 'กำลังลบ...';
+
+            try {
+                if (!API_URL) {
+                    let db = JSON.parse(localStorage.getItem('demo_apps_db') || JSON.stringify(DEFAULT_DEMO_APPS));
+                    db = db.filter(a => a.id !== id);
+                    localStorage.setItem('demo_apps_db', JSON.stringify(db));
+                } else {
+                    const res = await fetch(API_URL, {
+                        method: 'POST',
+                        body: JSON.stringify({ pin: adminPin, action: 'delete', app: { id } })
+                    });
+                    const json = await res.json();
+                    if (json.status !== 'success') throw new Error(json.message);
+                }
+
+                closeModal('deleteConfirmModal');
+                closeModal('appModal');
+                await fetchApps(false);
+                showToast('ลบแอปเรียบร้อยแล้ว');
+            } catch (err) {
+                showToast('ไม่สามารถลบแอปได้', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'ลบแอป';
+            }
+        }
+
+        // Helpers
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        function copyLink(url) {
+            const input = document.createElement('input');
+            input.value = url;
+            document.body.appendChild(input);
+            input.select();
+            document.execCommand('copy');
+            document.body.removeChild(input);
+            showToast('คัดลอกลิงก์แล้ว');
+        }
+
+        let toastTimer;
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            document.getElementById('toastMsg').textContent = msg;
+            icon.textContent = type === 'error' ? 'error' : 'check_circle';
+            icon.className = `material-symbols-rounded text-lg ${type === 'error' ? 'text-red-400' : 'text-aqua-300'}`;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), 2500);
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+        }
+    </script>
+</body>
+</html>
